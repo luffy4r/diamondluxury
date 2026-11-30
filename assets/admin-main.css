@@ -73,13 +73,13 @@ button, input, select, textarea { font-family: inherit; }
 .admin-content { padding: 8px 32px 48px; min-width: 0; position: relative; overflow: visible; }
 
 /* ------------------------------ Sidebar ------------------------------ */
-.sidebar { background: var(--ink); color: var(--cream); padding: 24px 16px 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; z-index: 150; }
+.sidebar { background: var(--ink); color: var(--cream); padding: 24px 16px 20px; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; z-index: 1000; }
 .sidebar-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; padding: 0 8px; color: var(--gold-soft); }
 .sidebar-brand img { height: 34px; width: auto; }
 .sidebar-badge { display: inline-block; padding: 3px 10px; font-size: 9px; letter-spacing: .16em; text-transform: uppercase; background: var(--gold); color: #fff; border-radius: 10px; }
 .sidebar-close { display: none; margin-left: auto; width: 36px; height: 36px; align-items: center; justify-content: center; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); color: var(--cream); cursor: pointer; padding: 0; }
 .sidebar-close:hover { background: rgba(255,255,255,.16); }
-.sidebar-overlay { position: fixed; inset: 0; background: rgba(26,24,21,.55); z-index: 140; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.sidebar-overlay { position: fixed; inset: 0; background: rgba(26,24,21,.55); z-index: 900; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
 .sidebar-overlay.open { opacity: 1; pointer-events: auto; }
 
 .side-nav { display: flex; flex-direction: column; gap: 2px; }
@@ -111,7 +111,7 @@ button, input, select, textarea { font-family: inherit; }
 .topbar-search input:focus { outline: none; border-color: var(--gold); }
 
 /* ------------------------------ Tableau de bord ------------------------------ */
-.page-greeting { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 22px; position: relative; overflow: visible; z-index: 1000; }
+.page-greeting { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 22px; position: relative; overflow: visible; z-index: 50; }
 .page-greeting h2 { font-size: 34px; line-height: 1.15; }
 .page-greeting p { color: var(--muted); font-size: 13px; margin-top: 4px; }
 .date-chip { padding: 8px 14px; border: 1px solid var(--line); background: var(--paper); font-size: 11px; letter-spacing: .06em; text-transform: capitalize; color: var(--muted); }
@@ -241,7 +241,7 @@ button, input, select, textarea { font-family: inherit; }
 .danger-note { padding: 12px 14px; background: #fffdf7; border: 1px solid #e6d5a9; font-size: 12px; color: var(--gold-deep); line-height: 1.5; }
 
 /* ------------------------------ Modale ------------------------------ */
-.admin-modal-overlay { position: fixed; inset: 0; background: rgba(26,24,21,.55); z-index: 200; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; padding: 20px; }
+.admin-modal-overlay { position: fixed; inset: 0; background: rgba(26,24,21,.55); z-index: 1100; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .2s; padding: 20px; }
 .admin-modal-overlay.open { opacity: 1; pointer-events: auto; }
 .admin-modal { position: relative; background: var(--paper); width: 100%; max-width: 620px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 32px; box-shadow: var(--shadow-lg); }
 .admin-modal.wide { max-width: 980px; }
@@ -345,7 +345,7 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 .admin-empty svg { color: var(--muted-2); width: 28px; height: 28px; }
 
 /* ------------------------------ Toasts ------------------------------ */
-.admin-toasts { position: fixed; bottom: 24px; right: 24px; z-index: 300; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px); }
+.admin-toasts { position: fixed; bottom: 24px; right: 24px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px); }
 .admin-toast { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--cream); padding: 12px 18px; font-size: 12.5px; box-shadow: var(--shadow-lg); border-left: 3px solid var(--green); animation: toastIn .25s ease; transition: opacity .3s, transform .3s; }
 .admin-toast.error { border-left-color: var(--red); }
 .admin-toast.out { opacity: 0; transform: translateY(8px); }
@@ -364,9 +364,9 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 @media (max-width: 1024px) {
   .admin-app { display: block; }
 
-  .sidebar { position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; height: 100dvh; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .28s ease; z-index: 160; visibility: hidden; }
+  .sidebar { position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; height: 100dvh; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .28s ease; z-index: 1000; visibility: hidden; }
   .sidebar.open { transform: translateX(0); box-shadow: 0 0 50px rgba(0,0,0,.4); visibility: visible; }
-  .sidebar-overlay { z-index: 150; }
+  .sidebar-overlay { z-index: 900; }
   .sidebar-close { display: inline-flex; }
   .side-link { padding: 13px 12px; }
 
@@ -513,8 +513,8 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 .btn-gold:hover { box-shadow: 0 8px 20px rgba(138,106,31,.28); }
 
 /* Sélecteur de période luxe */
-.period-picker { position: relative; overflow: visible; flex: none; z-index: 9999; }
-.period-picker.open { z-index: 10000; }
+.period-picker { position: relative; overflow: visible; flex: none; z-index: 50; }
+.period-picker.open { z-index: 50; }
 .period-trigger {
   display: inline-flex; align-items: center; gap: 10px;
   min-width: 172px; justify-content: space-between;
@@ -530,7 +530,7 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 .period-trigger .period-chevron { transition: transform .35s var(--ease); }
 .period-picker.open .period-chevron { transform: rotate(180deg); }
 .period-menu {
-  position: absolute; top: calc(100% + 10px); right: 0; z-index: 9999;
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 50;
   width: 236px; padding: 8px; background: var(--paper); border: 1px solid var(--line);
   border-radius: 10px; box-shadow: 0 20px 48px rgba(26,24,21,.18);
   opacity: 0; visibility: hidden; transform: translateY(-10px) scale(.98); transform-origin: top right;

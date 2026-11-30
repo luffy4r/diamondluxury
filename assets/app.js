@@ -2057,13 +2057,17 @@ async function openCheckout() {
   openModal(
     '<h2>Finaliser la commande</h2>' +
     '<p class="modal-sub">Livraison dans les 58 wilayas — paiement à la réception de votre colis.</p>' +
+    '<div class="checkout-progress" id="checkoutProgress">' +
+      '<div class="cp-head"><span class="cp-label">Votre progression</span><span class="cp-count" id="cpCount">0/6</span></div>' +
+      '<div class="cp-track"><span class="cp-fill" id="cpFill"></span></div>' +
+    '</div>' +
     '<form id="checkoutForm" novalidate>' +
       '<div class="form-grid">' +
-        '<div class="field"><label for="oFirstName">Prénom *</label><input id="oFirstName" name="firstName" required maxlength="60" autocomplete="given-name" placeholder="Votre prénom"></div>' +
-        '<div class="field"><label for="oLastName">Nom *</label><input id="oLastName" name="lastName" required maxlength="60" autocomplete="family-name" placeholder="Votre nom"></div>' +
-        '<div class="field"><label for="oPhone">Téléphone *</label><input id="oPhone" name="phone" required inputmode="numeric" maxlength="17" autocomplete="tel" placeholder="05 55 00 00 00"><span class="field-hint" id="phoneHint"></span></div>' +
-        '<div class="field"><label for="oWilaya">Wilaya *</label><select id="oWilaya" name="wilaya" required>' + wilayaOptions + '</select></div>' +
-        '<div class="field"><label for="oCommune">Commune *</label><select id="oCommune" name="commune" required disabled><option value="">Choisissez la wilaya d’abord</option></select></div>' +
+        '<div class="field"><label for="oFirstName">Prénom *</label><div class="field-control"><input id="oFirstName" name="firstName" required maxlength="60" autocomplete="given-name" placeholder="Votre prénom"></div></div>' +
+        '<div class="field"><label for="oLastName">Nom *</label><div class="field-control"><input id="oLastName" name="lastName" required maxlength="60" autocomplete="family-name" placeholder="Votre nom"></div></div>' +
+        '<div class="field"><label for="oPhone">Téléphone *</label><div class="field-control"><input id="oPhone" name="phone" required inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="0555 00 00 00"></div><span class="field-hint" id="phoneHint">Format : 05, 06 ou 07 suivi de 8 chiffres</span></div>' +
+        '<div class="field field-select"><label for="oWilaya">Wilaya *</label><div class="field-control"><select id="oWilaya" name="wilaya" required>' + wilayaOptions + '</select></div></div>' +
+        '<div class="field field-select"><label for="oCommune">Commune *</label><div class="field-control"><select id="oCommune" name="commune" required disabled><option value="">Choisissez la wilaya d’abord</option></select></div></div>' +
         '<div class="field full"><label>Mode de livraison *</label>' +
           '<div class="delivery-modes" id="deliveryModes" role="radiogroup" aria-label="Mode de livraison">' +
             '<div class="delivery-card" data-mode-card="stopdesk">' +
@@ -2087,7 +2091,7 @@ async function openCheckout() {
             '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="field full" id="addressField" hidden><label for="oAddress">Adresse *</label><input id="oAddress" name="address" autocomplete="street-address" placeholder="Cité, rue, numéro, repère…"></div>' +
+        '<div class="field full" id="addressField" hidden><label for="oAddress">Adresse *</label><div class="field-control"><input id="oAddress" name="address" autocomplete="street-address" placeholder="Cité, rue, numéro, repère…"></div></div>' +
         '<div class="field full"><label for="oNotes">Note (facultatif)</label><textarea id="oNotes" name="notes" rows="2" placeholder="Repère, préférence de livraison…"></textarea></div>' +
         '<div class="field full promo-field"><label for="oPromo">Code promo (facultatif)</label>' +
           '<div class="promo-input">' +
@@ -2107,7 +2111,7 @@ async function openCheckout() {
       '</div>' +
       '<div class="shipping-source" id="shippingSource"></div>' +
       '<div class="form-error" id="checkoutError"></div>' +
-      '<div style="margin-top:18px"><button type="submit" class="btn btn-gold btn-block" id="checkoutSubmit" disabled>Confirmer la commande</button></div>' +
+      '<div style="margin-top:18px"><button type="submit" class="btn btn-block btn-checkout" id="checkoutSubmit">Confirmer la commande</button></div>' +
       '<p class="wa-note" style="text-align:center">En confirmant, votre commande est enregistrée et vous pourrez la confirmer directement sur notre Instagram.</p>' +
     '</form>'
   );
@@ -2130,19 +2134,77 @@ async function openCheckout() {
   const shippingSource = $('#shippingSource');
   const submit = $('#checkoutSubmit');
   const errorBox = $('#checkoutError');
+  const deliveryModesEl = $('#deliveryModes');
+  const stopdeskModeButton = $('#deliveryModes [data-mode="stopdesk"]');
   const promoInput = $('#oPromo');
   const promoApply = $('#applyPromo');
   const promoHint = $('#promoHint');
   const promoSummary = $('#promoSummary');
   const promoLabel = $('#promoLabel');
   const promoAmount = $('#promoAmount');
+  const progressCount = $('#cpCount');
+  const progressFill = $('#cpFill');
+  const progressTrack = progressFill ? progressFill.parentElement : null;
 
   const validPhone = (value) => /^0[567]\d{8}$/.test(digits(value));
 
-  function showError(message) {
+  function formatPhone(value) {
+    const d = digits(value).slice(0, 10);
+    let out = d.slice(0, 4);
+    if (d.length > 4) out += ' ' + d.slice(4, 6);
+    if (d.length > 6) out += ' ' + d.slice(6, 8);
+    if (d.length > 8) out += ' ' + d.slice(8, 10);
+    return out;
+  }
+
+  const textOk = (input) => input.value.trim().length >= 3;
+
+  function markField(input, ok) {
+    const field = input ? input.closest('.field') : null;
+    if (field) field.classList.toggle('is-valid', !!ok);
+  }
+
+  function updateProgress() {
+    const firstOk = textOk(firstNameInput);
+    const lastOk = textOk(lastNameInput);
+    const phoneOk = validPhone(phoneInput.value);
+    const wilayaOk = !!wilayaSelect.value;
+    const communeOk = !!communeSelect.value;
+    const modeOk = !!draft.mode;
+    const extraOk = draft.mode === 'domicile'
+      ? textOk(addressInput)
+      : draft.mode === 'stopdesk' ? !!draft.stopdesk : false;
+
+    markField(firstNameInput, firstOk);
+    markField(lastNameInput, lastOk);
+    markField(phoneInput, phoneOk);
+    markField(wilayaSelect, wilayaOk);
+    markField(communeSelect, communeOk);
+    markField(addressInput, draft.mode === 'domicile' && extraOk);
+
+    const total = modeOk ? 7 : 6;
+    let done = 0;
+    if (firstOk) done += 1;
+    if (lastOk) done += 1;
+    if (phoneOk) done += 1;
+    if (wilayaOk) done += 1;
+    if (communeOk) done += 1;
+    if (modeOk) done += 1;
+    if (modeOk && extraOk) done += 1;
+    done = Math.min(done, total);
+
+    if (progressCount) progressCount.textContent = done + '/' + total;
+    if (progressFill) progressFill.style.width = Math.round((done / total) * 100) + '%';
+    if (progressTrack) progressTrack.classList.toggle('is-complete', done === total);
+
+    const ready = firstOk && lastOk && phoneOk && wilayaOk && communeOk && modeOk && extraOk;
+    submit.classList.toggle('is-ready', ready);
+  }
+
+  function showError(message, scroll = true) {
     errorBox.textContent = message;
     errorBox.classList.add('show');
-    errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (scroll) errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function hideError() {
@@ -2150,20 +2212,80 @@ async function openCheckout() {
     errorBox.textContent = '';
   }
 
+  function focusMissingField(target, focusTarget) {
+    if (!target) return;
+    const field = target.closest ? (target.closest('.field') || target) : target;
+    field.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const focusEl = focusTarget || target;
+    if (focusEl && typeof focusEl.focus === 'function') {
+      try { focusEl.focus({ preventScroll: true }); } catch { focusEl.focus(); }
+    }
+    field.classList.remove('is-invalid-pulse');
+    void field.offsetWidth;
+    field.classList.add('is-invalid-pulse');
+    setTimeout(() => field.classList.remove('is-invalid-pulse'), 1100);
+  }
+
+  function firstInvalidField() {
+    const first = firstNameInput.value.trim();
+    if (first.length < 3) return { el: firstNameInput, message: first ? 'Le prénom doit contenir au moins 3 caractères.' : 'Votre prénom est obligatoire.' };
+    const last = lastNameInput.value.trim();
+    if (last.length < 3) return { el: lastNameInput, message: last ? 'Le nom doit contenir au moins 3 caractères.' : 'Votre nom est obligatoire.' };
+    if (!validPhone(phoneInput.value)) return { el: phoneInput, message: 'Numéro invalide : il doit commencer par 05, 06 ou 07 et contenir exactement 10 chiffres.' };
+    if (!draft.wilayaId) return { el: wilayaSelect, message: 'Choisissez votre wilaya.' };
+    if (!draft.communeId) return { el: communeSelect, message: 'Choisissez votre commune.' };
+    if (!draft.mode) return { el: deliveryModesEl, focus: deliveryModesEl.querySelector('[data-mode]'), message: 'Choisissez un mode de livraison.' };
+    if (draft.mode === 'domicile') {
+      const address = addressInput.value.trim();
+      if (address.length < 3) return { el: addressInput, message: address ? 'L’adresse doit contenir au moins 3 caractères.' : 'Votre adresse est obligatoire pour la livraison à domicile.' };
+    }
+    if (draft.mode === 'stopdesk' && !draft.stopdesk) {
+      return { el: stopdeskPanel, focus: stopdeskList.querySelector('.stopdesk-card') || stopdeskModeButton, message: 'Choisissez un bureau de livraison.' };
+    }
+    if (!draft.quote) return { el: null, message: 'Patientez pendant le calcul des frais de livraison.' };
+    return null;
+  }
+
   function setPhoneHint() {
     const value = digits(phoneInput.value);
     if (!value) {
-      phoneHint.textContent = '';
+      phoneHint.textContent = 'Format : 05, 06 ou 07 suivi de 8 chiffres';
+      phoneHint.classList.remove('error');
       phoneInput.classList.remove('invalid');
       return;
     }
     const ok = validPhone(value);
     phoneInput.classList.toggle('invalid', !ok);
-    phoneHint.textContent = ok ? '' : 'Le numéro doit commencer par 05, 06 ou 07 et contenir exactement 10 chiffres.';
+    phoneHint.textContent = ok ? 'Format : 05, 06 ou 07 suivi de 8 chiffres' : 'Le numéro doit commencer par 05, 06 ou 07 et contenir exactement 10 chiffres.';
     phoneHint.classList.toggle('error', !ok);
   }
 
-  phoneInput.addEventListener('input', setPhoneHint);
+  function onPhoneInput() {
+    const caret = phoneInput.selectionStart || 0;
+    const digitsBefore = digits(phoneInput.value.slice(0, caret)).length;
+    const formatted = formatPhone(phoneInput.value);
+    phoneInput.value = formatted;
+
+    let pos = 0;
+    let seen = 0;
+    while (pos < formatted.length && seen < digitsBefore) {
+      if (/\d/.test(formatted[pos])) seen += 1;
+      pos += 1;
+    }
+    if (document.activeElement === phoneInput) {
+      phoneInput.setSelectionRange(pos, pos);
+    }
+
+    setPhoneHint();
+    updateProgress();
+  }
+
+  phoneInput.addEventListener('input', onPhoneInput);
+  phoneInput.addEventListener('blur', () => {
+    phoneInput.value = formatPhone(phoneInput.value);
+    setPhoneHint();
+    updateProgress();
+  });
 
   function quoteText(quote) {
     if (!quote) return '';
@@ -2286,9 +2408,6 @@ async function openCheckout() {
     homePrice.textContent = quoteText(draft.homeQuote);
     updateStopDeskPrices();
     updateTotal();
-
-    const needsOffice = draft.mode === 'stopdesk' && !draft.stopdesk;
-    submit.disabled = !draft.mode || !draft.quote || !draft.communeId || needsOffice;
   }
 
   let officeQuoteRequest = 0;
@@ -2328,6 +2447,7 @@ async function openCheckout() {
       button.setAttribute('aria-checked', active ? 'true' : 'false');
     });
     refreshSelectedOfficeQuote();
+    updateProgress();
   }
 
   function renderStopDesks() {
@@ -2377,6 +2497,7 @@ async function openCheckout() {
 
     if (draft.communeId && (!draft.homeQuote || !draft.stopQuote)) refreshQuote();
     else applyQuote();
+    updateProgress();
   }
 
   async function loadCommunes() {
@@ -2395,7 +2516,7 @@ async function openCheckout() {
     deliveryLabel.textContent = 'Choisissez votre commune';
     shippingSource.textContent = '';
     updateTotal();
-    submit.disabled = true;
+    updateProgress();
 
     if (!draft.wilayaId) {
       communeSelect.innerHTML = '<option value="">Choisissez la wilaya d’abord</option>';
@@ -2463,7 +2584,6 @@ async function openCheckout() {
 
     deliveryLabel.textContent = 'Calcul en cours…';
     shippingSource.textContent = '';
-    submit.disabled = true;
 
     try {
       const [homeQuote, stopQuote] = await Promise.all([
@@ -2479,7 +2599,6 @@ async function openCheckout() {
       draft.quote = null;
       homePrice.textContent = '';
       updateTotal();
-      submit.disabled = true;
     }
   }
 
@@ -2491,6 +2610,7 @@ async function openCheckout() {
     draft.stopdesks = [];
     stopdeskList.innerHTML = '';
     stopdeskPanel.hidden = draft.mode !== 'stopdesk' || !draft.communeId;
+    updateProgress();
     if (!draft.communeId) {
       await refreshQuote();
       return;
@@ -2502,6 +2622,12 @@ async function openCheckout() {
     button.addEventListener('click', () => setMode(button.dataset.mode));
   });
 
+  [firstNameInput, lastNameInput, addressInput].forEach((input) => {
+    input.addEventListener('input', updateProgress);
+  });
+
+  updateProgress();
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     hideError();
@@ -2512,31 +2638,13 @@ async function openCheckout() {
     const address = addressInput.value.trim();
     const notes = $('#oNotes').value.trim();
 
-    if (!firstName) {
-      showError('Votre prénom est obligatoire.');
-      firstNameInput.focus();
+    const invalid = firstInvalidField();
+    if (invalid) {
+      if (!validPhone(phone)) setPhoneHint();
+      showError(invalid.message, !invalid.el);
+      if (invalid.el) focusMissingField(invalid.el, invalid.focus);
       return;
     }
-    if (!lastName) {
-      showError('Votre nom est obligatoire.');
-      lastNameInput.focus();
-      return;
-    }
-    if (!validPhone(phone)) {
-      setPhoneHint();
-      showError('Numéro invalide : il doit commencer par 05, 06 ou 07 et contenir exactement 10 chiffres.');
-      phoneInput.focus();
-      return;
-    }
-    if (!draft.wilayaId) { showError('Choisissez votre wilaya.'); return; }
-    if (!draft.communeId) { showError('Choisissez votre commune.'); return; }
-    if (!draft.mode) { showError('Choisissez un mode de livraison.'); return; }
-    if (draft.mode === 'domicile' && !address) { showError('Votre adresse est obligatoire pour la livraison à domicile.'); addressInput.focus(); return; }
-    if (draft.mode === 'stopdesk' && !draft.stopdesk) {
-      showError('Choisissez un bureau de livraison.');
-      return;
-    }
-    if (!draft.quote) { showError('Patientez pendant le calcul des frais de livraison.'); return; }
 
     const stopdeskId = draft.mode === 'stopdesk' && draft.stopdesk && draft.stopdesk.id != null
       ? String(draft.stopdesk.id)
