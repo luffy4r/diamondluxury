@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/admin-main.css?v=17">
+  <link rel="stylesheet" href="assets/admin-main.css?v=18">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -127,8 +127,36 @@
     </div>
   </div>
 
+  <div class="admin-confirm-overlay" id="adminConfirmOverlay" aria-hidden="true">
+    <div class="admin-confirm" role="alertdialog" aria-modal="true" aria-labelledby="adminConfirmTitle" aria-describedby="adminConfirmMessage">
+      <div class="admin-confirm-icon" id="adminConfirmIcon"><svg class="icon"><use href="#a-alert"></use></svg></div>
+      <h2 id="adminConfirmTitle">Confirmer l’action</h2>
+      <p id="adminConfirmMessage"></p>
+      <div class="admin-confirm-actions">
+        <button type="button" class="btn btn-outline" id="adminConfirmCancel">Annuler</button>
+        <button type="button" class="btn btn-gold" id="adminConfirmOk">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="admin-picker-overlay" id="adminPickerOverlay" aria-hidden="true">
+    <div class="admin-picker" role="dialog" aria-modal="true" aria-labelledby="adminPickerTitle">
+      <button type="button" class="admin-picker-close" id="adminPickerClose" aria-label="Fermer"><svg class="icon"><use href="#a-close"></use></svg></button>
+      <div class="admin-picker-head">
+        <span class="admin-picker-eyebrow">Catalogue Diamond Luxury</span>
+        <h2 id="adminPickerTitle">Ajouter un article</h2>
+        <p>Cliquez sur une pièce pour l’ajouter directement à la commande.</p>
+        <div class="admin-picker-search">
+          <svg class="icon sm"><use href="#a-search"></use></svg>
+          <input type="search" id="adminPickerSearch" placeholder="Rechercher un article…" autocomplete="off" aria-label="Rechercher un article">
+        </div>
+      </div>
+      <div class="admin-picker-list" id="adminPickerList"></div>
+    </div>
+  </div>
+
   <div class="admin-toasts" id="adminToasts" aria-live="polite"></div>
 
-  <script src="assets/admin.js?v=16" defer></script>
+  <script src="assets/admin.js?v=17" defer></script>
 </body>
 </html>

@@ -11,16 +11,12 @@ const IMG_LOGO_FULL = 'assets/IMG_7657.jpeg';
 const IMG_LOGO_MARK = 'assets/IMG_7657.jpeg';
 
 const STORES = [
-  { label: 'Dely Brahim, Alger', query: 'Dely Brahim, Alger, Algérie' },
-  { label: 'City Center, Alger', query: 'City Center, Alger, Algérie' },
-  { label: 'Park Mall, Sétif', query: 'Park Mall, Sétif, Algérie' }
+  { label: 'Dely Brahim, Alger', url: 'https://maps.app.goo.gl/9hcaUQdDw8jSVwAY9' },
+  { label: 'City Center, Alger', url: 'https://maps.app.goo.gl/puhCx3tUz9fS8rWA9' },
+  { label: 'Park Mall, Sétif', url: 'https://maps.app.goo.gl/f7Liazjt8RhvCJEu9' }
 ];
 
 const OPENING_HOURS = 'Tous les jours · 9h – minuit';
-
-function mapsUrl(query) {
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
-}
 
 /* Logos / initiales des transporteurs.
    Pour afficher un vrai logo, renseignez simplement `logo` avec une URL
@@ -370,7 +366,7 @@ function renderChrome() {
 
   const storeItems = STORES.map((store) =>
     '<div class="contact-item store-item"><svg class="icon"><use href="#i-map"></use></svg><div><small>Magasin</small>' +
-    '<a href="' + mapsUrl(store.query) + '" target="_blank" rel="noopener noreferrer">' + esc(store.label) + '</a></div></div>'
+    '<a href="' + esc(store.url) + '" target="_blank" rel="noopener">' + esc(store.label) + '</a></div></div>'
   ).join('');
 
   if ($('#contactList')) {

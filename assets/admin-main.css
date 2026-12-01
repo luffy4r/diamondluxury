@@ -337,6 +337,64 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 .order-edit-item-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
 .order-edit-item-head strong { font-size: 12.5px; font-weight: 500; }
 
+/* ------------------------------ Stop-desk (édition commande) ------------------------------ */
+.stopdesk-panel { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--cream); border: 1px solid var(--line); }
+.stopdesk-state { font-size: 12px; color: var(--muted); padding: 10px 2px; }
+.stopdesk-card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); background: var(--paper); font-family: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.stopdesk-card:hover { border-color: rgba(201,162,39,.55); }
+.stopdesk-card.active { border-color: var(--gold); background: #fffdf6; box-shadow: inset 0 0 0 1px rgba(201,162,39,.25); }
+.carrier-logo { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.carrier-logo img { width: 100%; height: 100%; object-fit: contain; padding: 5px; background: #fff; }
+.stopdesk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.stopdesk-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-size: 12.5px; color: var(--ink); }
+.stopdesk-title strong { font-weight: 600; }
+.stopdesk-price { color: var(--gold-deep); font-weight: 500; }
+.stopdesk-address { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.mode-radio { width: 16px; height: 16px; flex: 0 0 16px; border-radius: 50%; border: 1.5px solid var(--muted-2); display: inline-flex; align-items: center; justify-content: center; transition: border-color .2s ease; }
+.mode-radio::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); transform: scale(0); transition: transform .22s var(--ease); }
+.stopdesk-card.active .mode-radio { border-color: var(--gold); }
+.stopdesk-card.active .mode-radio::after { transform: scale(1); }
+
+/* ------------------------------ Sélecteur d'articles ------------------------------ */
+.admin-picker-overlay { position: fixed; inset: 0; z-index: 1150; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20,18,15,.62); opacity: 0; pointer-events: none; transition: opacity .22s var(--ease); }
+.admin-picker-overlay.open { opacity: 1; pointer-events: auto; }
+.admin-picker { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 720px; max-height: 88vh; max-height: 88dvh; background: var(--paper); box-shadow: var(--shadow-lg); transform: translateY(14px) scale(.99); transition: transform .28s var(--ease); }
+.admin-picker-overlay.open .admin-picker { transform: none; }
+.admin-picker-close { position: absolute; top: 12px; right: 12px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 1px solid var(--line); color: var(--muted); cursor: pointer; z-index: 2; }
+.admin-picker-close:hover { color: var(--ink); border-color: var(--gold); }
+.admin-picker-head { padding: 26px 26px 18px; border-bottom: 1px solid var(--line); background: var(--cream); }
+.admin-picker-eyebrow { display: block; font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-deep); margin-bottom: 6px; }
+.admin-picker-head h2 { font-family: var(--serif); font-size: 26px; font-weight: 400; color: var(--ink); margin: 0 0 4px; }
+.admin-picker-head p { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+.admin-picker-search { display: flex; align-items: center; gap: 10px; padding: 0 12px; border: 1px solid var(--line); background: var(--paper); }
+.admin-picker-search:focus-within { border-color: var(--gold); }
+.admin-picker-search svg { color: var(--muted); flex: none; }
+.admin-picker-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 11px 0; font-family: var(--sans); font-size: 13px; color: var(--ink); outline: none; }
+.admin-picker-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.picker-product { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 1px solid var(--line); background: var(--paper); font-family: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background .18s ease, transform .18s var(--ease); }
+.picker-product:hover { border-color: var(--gold); background: #fffdf6; transform: translateX(2px); }
+.picker-thumb { width: 48px; height: 60px; flex: 0 0 48px; overflow: hidden; border: 1px solid var(--line); background: var(--cream); }
+.picker-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.picker-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.picker-info strong { font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker-info small { font-size: 11px; color: var(--muted); }
+.picker-price { font-size: 13px; font-weight: 500; color: var(--gold-deep); white-space: nowrap; }
+.picker-plus { width: 26px; height: 26px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px solid var(--gold); color: var(--gold-deep); border-radius: 50%; font-size: 16px; line-height: 1; }
+.picker-product:hover .picker-plus { background: var(--gold); color: #fff; }
+
+/* ------------------------------ Confirmation luxe ------------------------------ */
+.admin-confirm-overlay { position: fixed; inset: 0; z-index: 1160; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20,18,15,.62); opacity: 0; pointer-events: none; transition: opacity .22s var(--ease); }
+.admin-confirm-overlay.open { opacity: 1; pointer-events: auto; }
+.admin-confirm { width: 100%; max-width: 440px; background: var(--paper); padding: 30px 28px 24px; text-align: center; box-shadow: var(--shadow-lg); transform: translateY(14px) scale(.98); transition: transform .28s var(--ease); }
+.admin-confirm-overlay.open .admin-confirm { transform: none; }
+.admin-confirm-icon { width: 56px; height: 56px; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--gold); border-radius: 50%; color: var(--gold-deep); background: #fdf9ee; }
+.admin-confirm-icon.danger { border-color: var(--red); color: var(--red); background: #fdf0ef; }
+.admin-confirm-icon svg { width: 24px; height: 24px; }
+.admin-confirm h2 { font-family: var(--serif); font-size: 24px; font-weight: 400; color: var(--ink); margin: 0 0 8px; }
+.admin-confirm p { font-size: 12.5px; line-height: 1.6; color: var(--muted); margin: 0 0 22px; }
+.admin-confirm-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.admin-confirm-actions .btn { min-width: 130px; justify-content: center; }
+
 /* ------------------------------ États vides ------------------------------ */
 .admin-empty { text-align: center; padding: 56px 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .admin-empty h3 { font-size: 22px; color: var(--ink); margin: 8px 0 2px; }
@@ -345,11 +403,13 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
 .admin-empty svg { color: var(--muted-2); width: 28px; height: 28px; }
 
 /* ------------------------------ Toasts ------------------------------ */
-.admin-toasts { position: fixed; bottom: 24px; right: 24px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; max-width: calc(100vw - 32px); }
-.admin-toast { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--cream); padding: 12px 18px; font-size: 12.5px; box-shadow: var(--shadow-lg); border-left: 3px solid var(--green); animation: toastIn .25s ease; transition: opacity .3s, transform .3s; }
-.admin-toast.error { border-left-color: var(--red); }
-.admin-toast.out { opacity: 0; transform: translateY(8px); }
-@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.admin-toasts { position: fixed; bottom: 24px; right: 24px; z-index: 1200; display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 32px)); }
+.admin-toast { display: flex; align-items: center; gap: 11px; background: #14120f; color: var(--cream); padding: 13px 18px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 18px 40px rgba(0,0,0,.35); border: 1px solid rgba(201,162,39,.55); border-left: 3px solid var(--gold); animation: toastIn .3s var(--ease); transition: opacity .3s, transform .3s; }
+.admin-toast svg { color: var(--gold); width: 18px; height: 18px; flex: none; }
+.admin-toast.error { border-color: rgba(180,55,55,.55); border-left-color: var(--red); }
+.admin-toast.error svg { color: #f08a80; }
+.admin-toast.out { opacity: 0; transform: translateY(10px); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* ==========================================================================
    RESPONSIVE
@@ -428,6 +488,13 @@ input.invalid { border-color: var(--red) !important; background: #fef2f2 !import
   .modal-footer .btn { width: 100%; }
 
   .admin-toasts { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  .admin-picker-overlay, .admin-confirm-overlay { padding: 0; align-items: flex-end; }
+  .admin-picker { max-width: 100%; max-height: 92vh; max-height: 92dvh; }
+  .admin-picker-head { padding: 22px 16px 16px; }
+  .admin-picker-list { padding: 10px; }
+  .admin-confirm { max-width: 100%; padding: 26px 20px 20px; }
+  .admin-confirm-actions { flex-direction: column-reverse; }
+  .admin-confirm-actions .btn { width: 100%; }
   .login-wrap { padding: 28px 14px; }
   .login-card { padding: 28px 20px; }
 }

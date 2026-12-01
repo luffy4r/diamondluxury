@@ -46,6 +46,25 @@ function assetUrl(src) {
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(selector));
 
+/* Logos / initiales des transporteurs (identiques au site vitrine). */
+const CARRIER_LOGOS = {
+  yalidine: { match: /yalidine/i, name: 'Yalidine Express', initials: 'YA', logo: 'https://zimou.express/storage/5906/1twbrw8xoMWK1h9sdRhKdI1JQBkBqHpggcOytFDY.svg', color: '#0f6b3a', bg: '#e7f3ea' },
+  noest: { match: /noest/i, name: 'Noest Express', initials: 'NO', logo: 'https://zimou.express/storage/5916/8zd2kfjvZbrvtUYQFUBpwKPmPK2m0yQvM3ITjYFd.svg', color: '#1d4ed8', bg: '#e8eefc' },
+  zr: { match: /\bzr\b/i, name: 'ZR Express', initials: 'ZR', logo: 'https://zimou.express/storage/5902/0Q2ELStA5D4OdfncOY3zVvPSUijoLVknT1eEzyTv.svg', color: '#b45309', bg: '#fdf1e3' },
+  dhd: { match: /\bdhd\b/i, name: 'DHD Express', initials: 'DHD', logo: 'https://zimou.express/storage/5913/3Wztz7vZNPTnXGSZpC4ew6KaHwX82Tmi2OEcahTz.svg', color: '#7c2d12', bg: '#fbeae3' },
+  anderson: { match: /anderson/i, name: 'Anderson Express', initials: 'AN', logo: 'https://zimou.express/storage/5922/401VLgCQ3l7Kw97GnYZTwJlymnm1awY36cOghllI.svg', color: '#6d28d9', bg: '#f0e9fd' },
+  zimou: { match: /zimou/i, name: 'Zimou Express', initials: 'ZE', logo: 'https://zimou.express/storage/5921/kgpDluZg45cjgvWacRcAnV6mEHwgRFG5dmAEB6AB.svg', color: '#0f766e', bg: '#e6f4f1' },
+  maystro: { match: /maystro/i, name: 'Maystro Delivery', initials: 'MA', logo: 'https://zimou.express/storage/5918/vOigAOwX95np3YfAl2KHFZTxV4sgsApjFxyHdo1u.svg', color: '#8a6a1f', bg: '#f7f0dc' },
+  world: { match: /world/i, name: 'World Express', initials: 'WE', logo: 'https://zimou.express/storage/5919/zzgAcMgTGqN8e6A1g0FVV4rSgTu45rNrS3IzIqCH.svg', color: '#8a6a1f', bg: '#f7f0dc' },
+  default: { match: null, name: 'Partenaire Point Relais', initials: 'PR', logo: 'https://zimou.express/storage/5277/mKNdCFtYI5T9WW60HhrMMr1xDFGVTAkEgjveVwWc.svg', color: '#8a6a1f', bg: '#f7f0dc' }
+};
+
+function carrierOf(office) {
+  const raw = String((office && (office.carrier || office.provider || office.name)) || '');
+  const found = Object.values(CARRIER_LOGOS).find((entry) => entry.match && entry.match.test(raw));
+  return found || CARRIER_LOGOS.default;
+}
+
 function localDateKey(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -381,19 +400,129 @@ async function boot() {
 
 /* ------------------------------ Overlays ------------------------------ */
 
+function syncAdminBodyLock() {
+  const locked = $('#adminModalOverlay').classList.contains('open') ||
+    $('#adminConfirmOverlay').classList.contains('open') ||
+    $('#adminPickerOverlay').classList.contains('open');
+  document.body.style.overflow = locked ? 'hidden' : '';
+}
+
 function openModal(html, wide = false) {
   $('#adminModalContent').innerHTML = html;
   $('#adminModal').classList.toggle('wide', wide);
   $('#adminModalOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
+  syncAdminBodyLock();
   $('#adminModal').scrollTop = 0;
 }
 
 function closeModal() {
   $('#adminModalOverlay').classList.remove('open');
-  document.body.style.overflow = '';
   $('#adminModal').classList.remove('wide');
   $('#adminModalContent').innerHTML = '';
+  syncAdminBodyLock();
+}
+
+function confirmAction(options = {}) {
+  const overlay = $('#adminConfirmOverlay');
+  const title = $('#adminConfirmTitle');
+  const message = $('#adminConfirmMessage');
+  const ok = $('#adminConfirmOk');
+  const cancel = $('#adminConfirmCancel');
+  const icon = $('#adminConfirmIcon');
+
+  title.textContent = options.title || 'Confirmer l’action';
+  message.textContent = options.message || '';
+  ok.textContent = options.confirmLabel || 'Confirmer';
+  const danger = !!options.danger;
+  ok.classList.toggle('btn-danger', danger);
+  ok.classList.toggle('btn-gold', !danger);
+  icon.classList.toggle('danger', danger);
+  icon.innerHTML = '<svg class="icon"><use href="#' + (danger ? 'a-trash' : 'a-alert') + '"></use></svg>';
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+  syncAdminBodyLock();
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      overlay.classList.remove('open');
+      overlay.setAttribute('aria-hidden', 'true');
+      document.removeEventListener('keydown', onKey);
+      ok.onclick = null;
+      cancel.onclick = null;
+      overlay.onclick = null;
+      syncAdminBodyLock();
+      resolve(value);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+      else if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    };
+    ok.onclick = () => finish(true);
+    cancel.onclick = () => finish(false);
+    overlay.onclick = (event) => { if (event.target === overlay) finish(false); };
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => ok.focus(), 60);
+  });
+}
+
+function openProductPicker(onPick) {
+  const overlay = $('#adminPickerOverlay');
+  const list = $('#adminPickerList');
+  const search = $('#adminPickerSearch');
+  const products = admin.data.products.filter((product) => product.active);
+
+  const render = (query = '') => {
+    const q = query.trim().toLowerCase();
+    const filtered = products.filter((product) => {
+      if (!q) return true;
+      return (product.name + ' ' + categoryName(product.categoryId) + ' ' + (product.slug || '')).toLowerCase().includes(q);
+    });
+    list.innerHTML = filtered.length
+      ? filtered.map((product) => {
+          const image = assetUrl((product.images && product.images[0]) || IMG_LOGO_MARK);
+          const stock = productStock(product);
+          return '<button type="button" class="picker-product" data-picker-product="' + esc(product.id) + '">' +
+            '<span class="picker-thumb"><img src="' + esc(image) + '" alt="' + esc(product.name) + '" loading="lazy"></span>' +
+            '<span class="picker-info"><strong>' + esc(product.name) + '</strong><small>' + esc(categoryName(product.categoryId)) + ' · ' + (stock > 0 ? stock + ' en stock' : 'rupture') + '</small></span>' +
+            '<span class="picker-price">' + money(product.price) + '</span>' +
+            '<span class="picker-plus" aria-hidden="true">+</span>' +
+          '</button>';
+        }).join('')
+      : '<div class="admin-empty"><svg class="icon"><use href="#a-box"></use></svg><h3>Aucun article</h3><p>Essayez un autre mot-clé.</p></div>';
+  };
+
+  render();
+  search.value = '';
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+  syncAdminBodyLock();
+  setTimeout(() => search.focus(), 80);
+
+  const close = () => {
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+    document.removeEventListener('keydown', onKey);
+    syncAdminBodyLock();
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+  };
+
+  search.oninput = () => render(search.value);
+  list.onclick = (event) => {
+    const button = event.target.closest('[data-picker-product]');
+    if (!button) return;
+    const product = products.find((entry) => entry.id === button.dataset.pickerProduct);
+    if (!product) return;
+    close();
+    onPick(product);
+  };
+  $('#adminPickerClose').onclick = close;
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  document.addEventListener('keydown', onKey);
 }
 
 function openSidebar() {
@@ -1128,7 +1257,13 @@ async function duplicateProduct(id) {
 async function deleteProduct(id) {
   const product = admin.data.products.find((entry) => entry.id === id);
   if (!product) return;
-  if (!confirm('Supprimer « ' + product.name + ' » ?\n\nCette action est définitive.')) return;
+  const confirmed = await confirmAction({
+    title: 'Supprimer cet article ?',
+    message: '« ' + product.name + ' » sera définitivement retiré du catalogue. Cette action est irréversible.',
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await api('/api/admin/products/' + encodeURIComponent(id), { method: 'DELETE' });
     await refresh('Article supprimé.');
@@ -1250,7 +1385,13 @@ async function saveCategory(existing) {
 async function deleteCategory(id) {
   const category = admin.data.categories.find((entry) => entry.id === id);
   if (!category) return;
-  if (!confirm('Supprimer la catégorie « ' + category.name + ' » ?')) return;
+  const confirmed = await confirmAction({
+    title: 'Supprimer cette catégorie ?',
+    message: 'La catégorie « ' + category.name + ' » sera supprimée. Les articles associés ne seront pas supprimés.',
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await api('/api/admin/categories/' + encodeURIComponent(id), { method: 'DELETE' });
     await refresh('Catégorie supprimée.');
@@ -1392,20 +1533,48 @@ async function openOrderEdit(id) {
     }).join('') || '<p class="hint">Aucun article. Ajoutez-en un depuis le catalogue.</p>';
   };
 
+  const officePriceLabel = (office) => {
+    const price = (office && office.price != null) ? Number(office.price) : NaN;
+    if (Number.isFinite(price)) return money(price);
+    return Number(draft.delivery) ? money(draft.delivery) : '—';
+  };
+
+  const renderStopdeskCards = () => {
+    const offices = draft.stopdesks || [];
+    if (!offices.length) return '<div class="stopdesk-state">Aucun bureau disponible dans cette commune.</div>';
+    return offices.map((office, index) => {
+      const carrier = carrierOf(office);
+      const logo = office.logo || carrier.logo;
+      const selected = draft.customer.stopdesk && String(draft.customer.stopdesk.id) === String(office.id);
+      return '<button type="button" class="stopdesk-card' + (selected ? ' active' : '') + '" data-oe-office="' + index + '" role="radio" aria-checked="' + (selected ? 'true' : 'false') + '">' +
+        '<span class="carrier-logo" style="color:' + (carrier.color || '#8a6a1f') + ';background:' + (carrier.bg || '#f7f0dc') + '">' +
+          (logo ? '<img src="' + esc(logo) + '" alt="' + esc(carrier.name) + '">' : esc(carrier.initials)) +
+        '</span>' +
+        '<span class="stopdesk-main">' +
+          '<span class="stopdesk-title"><strong>' + esc(carrier.name) + '</strong> <span class="stopdesk-price">— ' + esc(officePriceLabel(office)) + '</span></span>' +
+          '<span class="stopdesk-address">' + esc(office.address || 'Adresse non renseignée') + '</span>' +
+        '</span>' +
+        '<span class="mode-radio" aria-hidden="true"></span>' +
+      '</button>';
+    }).join('');
+  };
+
+  const stopdeskFieldHtml = () =>
+    '<div class="field full" id="oeStopdeskField"><label>Bureau stop-desk</label>' +
+      '<div class="stopdesk-panel" id="oeStopdeskList" role="radiogroup" aria-label="Bureaux de livraison">' + renderStopdeskCards() + '</div>' +
+    '</div>';
+
   const build = async () => {
     const communes = await shippingCommunes(draft.customer.wilayaId).catch(() => []);
     const communeOptions = communes.map((commune) =>
       '<option value="' + commune.id + '"' + (Number(commune.id) === Number(draft.customer.communeId) ? ' selected' : '') + '>' + esc(commune.name) + '</option>').join('');
 
-    let stopdeskSelect = '';
+    let stopdeskField = '';
     if (draft.customer.deliveryMode === 'stopdesk') {
       const result = await shippingStopDesks(draft.customer.communeId).catch(() => ({ items: [] }));
-      const items = result.items || [];
-      draft.stopdesks = items;
-      stopdeskSelect = '<div class="field full"><label>Bureau stop-desk</label><select id="oeStopdesk">' +
-        '<option value="">Choisir un bureau…</option>' +
-        items.map((office) => '<option value="' + (office.id == null ? '' : office.id) + '"' + ((draft.customer.stopdesk && String(draft.customer.stopdesk.id) === String(office.id)) ? ' selected' : '') + '>' + esc(office.name) + ' — ' + esc(office.address) + '</option>').join('') +
-        '</select></div>';
+      draft.stopdesks = result.items || [];
+      if (!draft.customer.stopdesk && draft.stopdesks.length === 1) draft.customer.stopdesk = draft.stopdesks[0];
+      stopdeskField = stopdeskFieldHtml();
     }
 
     openModal(
@@ -1425,7 +1594,7 @@ async function openOrderEdit(id) {
               '</div>' +
             '</div>' +
             '<div class="field full" id="oeAddressField"' + (draft.customer.deliveryMode === 'stopdesk' ? ' hidden' : '') + '><label>Adresse</label><input id="oeAddress" value="' + esc(draft.customer.address || '') + '"></div>' +
-            stopdeskSelect +
+            stopdeskField +
             '<div class="field full"><label>Note</label><textarea id="oeNotes" rows="2">' + esc(draft.customer.notes || '') + '</textarea></div>' +
           '</div>' +
         '</div>' +
@@ -1469,6 +1638,38 @@ async function openOrderEdit(id) {
       $('#oeItems').innerHTML = renderItems();
     };
 
+    const selectOffice = (office) => {
+      if (!office) return;
+      draft.customer.stopdesk = office;
+      $$('[data-oe-office]').forEach((button) => {
+        const candidate = (draft.stopdesks || [])[Number(button.dataset.oeOffice)];
+        const active = candidate && String(candidate.id) === String(office.id);
+        button.classList.toggle('active', !!active);
+        button.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
+      const price = office.price != null ? Number(office.price) : NaN;
+      if (Number.isFinite(price)) {
+        draft.delivery = price;
+        const deliveryInput = $('#oeDelivery');
+        if (deliveryInput) deliveryInput.value = price;
+        recalc();
+      }
+    };
+
+    const loadOfficesForCommune = async () => {
+      const result = await shippingStopDesks(draft.customer.communeId).catch(() => ({ items: [] }));
+      draft.stopdesks = result.items || [];
+      const match = draft.stopdesks.find((office) => draft.customer.stopdesk && String(office.id) === String(draft.customer.stopdesk.id));
+      draft.customer.stopdesk = match || (draft.stopdesks.length === 1 ? draft.stopdesks[0] : null);
+      if ($('#oeStopdeskList')) $('#oeStopdeskList').innerHTML = renderStopdeskCards();
+    };
+
+    $('#adminModalContent').onclick = (event) => {
+      const card = event.target.closest('[data-oe-office]');
+      if (!card) return;
+      selectOffice((draft.stopdesks || [])[Number(card.dataset.oeOffice)]);
+    };
+
     // wilaya change
     $('#oeWilaya').addEventListener('change', async () => {
       draft.customer.wilayaId = Number($('#oeWilaya').value);
@@ -1478,12 +1679,14 @@ async function openOrderEdit(id) {
       $('#oeCommune').innerHTML = communes.map((c) => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
       draft.customer.communeId = communes[0] ? communes[0].id : null;
       draft.customer.communeName = communes[0] ? communes[0].name : '';
+      if (draft.customer.deliveryMode === 'stopdesk') await loadOfficesForCommune();
     });
 
-    $('#oeCommune').addEventListener('change', () => {
+    $('#oeCommune').addEventListener('change', async () => {
       draft.customer.communeId = Number($('#oeCommune').value);
       const opt = $('#oeCommune').selectedOptions[0];
       if (opt) draft.customer.communeName = opt.textContent;
+      if (draft.customer.deliveryMode === 'stopdesk') await loadOfficesForCommune();
     });
 
     // mode
@@ -1493,22 +1696,22 @@ async function openOrderEdit(id) {
         document.querySelectorAll('[data-oe-mode]').forEach((b) => b.classList.toggle('active', b === button));
         const isStop = draft.customer.deliveryMode === 'stopdesk';
         $('#oeAddressField').hidden = isStop;
-        // rebuild stopdesk select
-        const existing = $('#oeStopdesk');
+
+        const existing = $('#oeStopdeskField');
         if (isStop) {
           if (!existing) {
             const result = await shippingStopDesks(draft.customer.communeId).catch(() => ({ items: [] }));
             draft.stopdesks = result.items || [];
+            if (!draft.customer.stopdesk && draft.stopdesks.length === 1) draft.customer.stopdesk = draft.stopdesks[0];
             const container = $('#oeAddressField').parentNode;
             const div = document.createElement('div');
-            div.className = 'field full';
-            div.innerHTML = '<label>Bureau stop-desk</label><select id="oeStopdesk"><option value="">Choisir un bureau…</option>' +
-              (draft.stopdesks || []).map((office) => '<option value="' + (office.id == null ? '' : office.id) + '">' + esc(office.name) + ' — ' + esc(office.address) + '</option>').join('') +
-              '</select>';
-            container.insertBefore(div, $('#oeNotes').closest('.field'));
+            div.innerHTML = stopdeskFieldHtml();
+            container.insertBefore(div.firstElementChild, $('#oeNotes').closest('.field'));
+          } else {
+            $('#oeStopdeskList').innerHTML = renderStopdeskCards();
           }
-        } else {
-          if (existing) existing.closest('.field').remove();
+        } else if (existing) {
+          existing.remove();
         }
       });
     });
@@ -1555,28 +1758,25 @@ async function openOrderEdit(id) {
     });
 
     $('#oeAddItem').addEventListener('click', () => {
-      const products = admin.data.products.filter((p) => p.active);
-      const options = products.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.name) + ' — ' + money(p.price) + '</option>').join('');
-      const choice = prompt('Collez l’ID du produit à ajouter (ou annulez) :\n' + products.map((p) => p.id + ' — ' + p.name).join('\n'));
-      if (!choice) return;
-      const product = products.find((p) => p.id === choice.trim());
-      if (!product) { toast('Produit introuvable.', 'error'); return; }
-      const color = (product.colors && product.colors[0] && product.colors[0].name) || 'Unique';
-      const size = (product.sizes && product.sizes[0]) || 'Taille unique';
-      draft.items.push({
-        productId: product.id,
-        name: product.name,
-        slug: product.slug,
-        image: (product.images && product.images[0]) || '',
-        categoryId: product.categoryId,
-        variantType: product.variantType || 'taille',
-        color,
-        size,
-        price: product.price,
-        qty: 1
+      openProductPicker((product) => {
+        const color = (product.colors && product.colors[0] && product.colors[0].name) || 'Unique';
+        const size = (product.sizes && product.sizes[0]) || 'Taille unique';
+        draft.items.push({
+          productId: product.id,
+          name: product.name,
+          slug: product.slug,
+          image: (product.images && product.images[0]) || '',
+          categoryId: product.categoryId,
+          variantType: product.variantType || 'taille',
+          color,
+          size,
+          price: product.price,
+          qty: 1
+        });
+        refreshItems();
+        recalc();
+        toast(product.name + ' ajouté à la commande.');
       });
-      refreshItems();
-      recalc();
     });
 
     $('#oeDelivery').addEventListener('input', recalc);
@@ -1590,12 +1790,6 @@ async function openOrderEdit(id) {
       draft.customer.phone = $('#oePhone').value.trim();
       draft.customer.address = $('#oeAddress') ? $('#oeAddress').value.trim() : (draft.customer.address || '');
       draft.customer.notes = $('#oeNotes').value.trim();
-      const stopSel = $('#oeStopdesk');
-      if (stopSel) {
-        const office = (draft.stopdesks || []).find((o) => String(o.id) === String(stopSel.value));
-        if (office) draft.customer.stopdesk = office;
-        else if ((draft.stopdesks || []).length) draft.customer.stopdesk = draft.stopdesks[0];
-      }
       if (draft.customer.deliveryMode === 'stopdesk' && !draft.customer.stopdesk) {
         errorBox.textContent = 'Choisissez un bureau stop-desk.';
         errorBox.classList.add('show');
@@ -1651,7 +1845,13 @@ async function updateOrderStatus(id, status) {
 }
 
 async function deleteOrder(id) {
-  if (!confirm('Supprimer cette commande ?\n\nLe stock des articles sera restauré.')) return;
+  const confirmed = await confirmAction({
+    title: 'Supprimer cette commande ?',
+    message: 'La commande sera définitivement supprimée et le stock des articles sera automatiquement restauré.',
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await api('/api/admin/orders/' + encodeURIComponent(id), { method: 'DELETE' });
     closeModal();
@@ -1734,7 +1934,13 @@ async function markAllMessagesRead() {
 }
 
 async function deleteMessage(id) {
-  if (!confirm('Supprimer définitivement ce message ?')) return;
+  const confirmed = await confirmAction({
+    title: 'Supprimer ce message ?',
+    message: 'Ce message sera définitivement supprimé de votre boîte de réception.',
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await api('/api/admin/messages/' + encodeURIComponent(id), { method: 'DELETE' });
     await refresh('Message supprimé.');
@@ -1763,7 +1969,6 @@ function renderSettings() {
           '<div class="form-section-head"><h3>Boutique</h3></div>' +
           '<div class="form-grid">' +
             '<div class="field"><label for="setCurrency">Devise</label><input id="setCurrency" value="' + esc(settings.currency) + '" maxlength="8" placeholder="DA"></div>' +
-            '<div class="field"><label for="setDelivery">Frais de livraison</label><input id="setDelivery" type="number" min="0" step="1" value="' + settings.deliveryFee + '"></div>' +
             '<div class="field"><label for="setFreeShipping">Livraison offerte dès</label><input id="setFreeShipping" type="number" min="0" step="1" value="' + settings.freeShippingFrom + '"><span class="hint">0 pour désactiver.</span></div>' +
             '<div class="field full"><label for="setAnnouncement">Bandeau d’annonce</label><input id="setAnnouncement" value="' + esc(settings.announcement) + '" maxlength="180"></div>' +
           '</div>' +
@@ -1898,7 +2103,13 @@ async function togglePromo(id) {
 }
 
 async function deletePromo(id) {
-  if (!confirm('Supprimer définitivement ce code promo ?')) return;
+  const confirmed = await confirmAction({
+    title: 'Supprimer ce code promo ?',
+    message: 'Ce code promo sera définitivement supprimé et ne pourra plus être utilisé par vos clients.',
+    confirmLabel: 'Supprimer',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     await api('/api/admin/promos/' + encodeURIComponent(id), { method: 'DELETE' });
     await refresh('Code promo supprimé.');
@@ -1950,7 +2161,6 @@ async function saveSettings(event) {
         email: $('#setEmail').value,
         address: $('#setAddress').value,
         currency: $('#setCurrency').value,
-        deliveryFee: Number($('#setDelivery').value) || 0,
         freeShippingFrom: Number($('#setFreeShipping').value) || 0,
         announcement: $('#setAnnouncement').value,
         about: $('#setAbout').value,
