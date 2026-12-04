@@ -351,23 +351,22 @@ function sanitizeCart() {
 function drawerCategoriesMarkup() {
   return topCategories().map((category) => {
     const children = childCategories(category.id);
-    const count = Number(category.productCount) || 0;
     if (!children.length) {
       return '<a class="drawer-cat-link" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">' +
-        esc(category.name) + ' <small>' + count + '</small></a>';
+        esc(category.name) + ' <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>';
     }
 
     const subLinks = [
-      '<a class="drawer-sub-link drawer-sub-all" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">Tout voir <small>' + count + '</small></a>'
+      '<a class="drawer-sub-link drawer-sub-all" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">Tout voir</a>'
     ].concat(children.map((child) =>
       '<a class="drawer-sub-link" href="#/boutique?cat=' + encodeURIComponent(child.slug) + '">' +
-        esc(child.name) + ' <small>' + (Number(child.productCount) || 0) + '</small></a>'
+        esc(child.name) + '</a>'
     )).join('');
 
     return '<div class="drawer-cat-group">' +
       '<button class="drawer-cat-toggle" type="button" data-drawer-toggle aria-expanded="false">' +
         '<span class="drawer-cat-label">' + esc(category.name) + '</span>' +
-        '<span class="drawer-cat-side"><small>' + count + '</small><span class="drawer-chev" aria-hidden="true">⌄</span></span>' +
+        '<svg class="icon sm drawer-chev" aria-hidden="true"><use href="#i-chevron"></use></svg>' +
       '</button>' +
       '<div class="drawer-sub-wrap"><div class="drawer-sub"><div class="drawer-sub-inner">' + subLinks + '</div></div></div>' +
     '</div>';

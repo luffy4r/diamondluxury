@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/main.css?v=27">
+  <link rel="stylesheet" href="assets/main.css?v=28">
 </head>
 <body>
   <a href="#main" class="sr-only">Aller au contenu</a>
@@ -458,12 +458,16 @@
       <button class="icon-btn" id="closeMenu" aria-label="Fermer le menu"><svg class="icon"><use href="#i-close"></use></svg></button>
     </div>
     <nav class="drawer-nav">
-      <a href="#/">Accueil <span>→</span></a>
-      <a href="#/boutique">Toute la boutique <span>→</span></a>
-      <div id="drawerCategories"></div>
-      <a href="#/histoire">Diamond Luxury <span>→</span></a>
-      <a href="#/contact">Contact <span>→</span></a>
-      <a href="#/favoris">Mes favoris <span>→</span></a>
+      <div class="drawer-block">
+        <a href="#/">Accueil <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <a href="#/boutique">Toute la boutique <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
+      <div class="drawer-block" id="drawerCategories"></div>
+      <div class="drawer-block">
+        <a href="#/histoire">Diamond Luxury <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <a href="#/contact">Contact <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        <a href="#/favoris">Mes favoris <svg class="icon sm drawer-arrow" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      </div>
     </nav>
     <div class="drawer-foot">
       <div style="font-family:var(--serif);font-size:20px;color:var(--ink);margin-bottom:4px">Diamond Luxury</div>
@@ -511,7 +515,7 @@
 
   <div class="toast-stack" id="toasts" aria-live="polite"></div>
 
-  <script src="assets/app.js?v=28" defer></script>
+  <script src="assets/app.js?v=29" defer></script>
 </body>
 </html>
 
