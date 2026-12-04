@@ -236,6 +236,31 @@ function categoryOf(product) {
   return categoryById(product.categoryId);
 }
 
+function topCategories() {
+  return state.categories
+    .filter((category) => !category.parentId)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function childCategories(parentId) {
+  return state.categories
+    .filter((category) => category.parentId === parentId)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function categoryScopeIds(category) {
+  if (!category) return null;
+  const ids = new Set([category.id]);
+  childCategories(category.id).forEach((child) => ids.add(child.id));
+  return ids;
+}
+
+function categoryLabel(category) {
+  if (!category) return '';
+  const parent = category.parentId ? categoryById(category.parentId) : null;
+  return parent ? parent.name + ' › ' + category.name : category.name;
+}
+
 function productUrl(product) {
   return '#/produit/' + encodeURIComponent(product.slug);
 }
@@ -323,6 +348,32 @@ function sanitizeCart() {
 
 /* ------------------------------ Chrome (header, footer) ------------------------------ */
 
+function drawerCategoriesMarkup() {
+  return topCategories().map((category) => {
+    const children = childCategories(category.id);
+    const count = Number(category.productCount) || 0;
+    if (!children.length) {
+      return '<a class="drawer-cat-link" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">' +
+        esc(category.name) + ' <small>' + count + '</small></a>';
+    }
+
+    const subLinks = [
+      '<a class="drawer-sub-link drawer-sub-all" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">Tout voir <small>' + count + '</small></a>'
+    ].concat(children.map((child) =>
+      '<a class="drawer-sub-link" href="#/boutique?cat=' + encodeURIComponent(child.slug) + '">' +
+        esc(child.name) + ' <small>' + (Number(child.productCount) || 0) + '</small></a>'
+    )).join('');
+
+    return '<div class="drawer-cat-group">' +
+      '<button class="drawer-cat-toggle" type="button" data-drawer-toggle aria-expanded="false">' +
+        '<span class="drawer-cat-label">' + esc(category.name) + '</span>' +
+        '<span class="drawer-cat-side"><small>' + count + '</small><span class="drawer-chev" aria-hidden="true">⌄</span></span>' +
+      '</button>' +
+      '<div class="drawer-sub-wrap"><div class="drawer-sub"><div class="drawer-sub-inner">' + subLinks + '</div></div></div>' +
+    '</div>';
+  }).join('');
+}
+
 function renderChrome() {
   const settings = state.settings;
   const announcement = settings.announcement || 'LIVRAISON 58 WILAYAS · PAIEMENT À LA LIVRAISON · PIÈCES LIMITÉES';
@@ -343,16 +394,13 @@ function renderChrome() {
   }
 
   if ($('#footerCategories')) {
-    $('#footerCategories').innerHTML = state.categories.slice(0, 6).map((category) =>
+    $('#footerCategories').innerHTML = topCategories().map((category) =>
       '<li><a href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">' + esc(category.name) + '</a></li>'
     ).join('');
   }
 
   if ($('#drawerCategories')) {
-    $('#drawerCategories').innerHTML = state.categories.map((category) =>
-      '<a href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">' + esc(category.name) +
-      ' <small>' + (category.productCount || 0) + '</small></a>'
-    ).join('');
+    $('#drawerCategories').innerHTML = drawerCategoriesMarkup();
   }
 
   if ($('#footerPhone')) {
@@ -438,7 +486,7 @@ function productGrid(products, reveal = false) {
 /* ------------------------------ Accueil ------------------------------ */
 
 function renderHome() {
-  const cats = state.categories;
+  const cats = topCategories();
   $('#homeCategories').innerHTML = cats.map((category, index) =>
     '<a class="cat-card reveal' + (index % 3 === 1 ? ' d1' : index % 3 === 2 ? ' d2' : '') + '" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '">' +
       '<img src="' + esc(category.image || IMG_LOGO_FULL) + '" alt="' + esc(category.name) + '" loading="lazy">' +
@@ -488,13 +536,16 @@ function filteredProducts() {
 
   if (filters.cat !== 'tout') {
     const category = state.categories.find((entry) => entry.slug === filters.cat);
-    if (category) list = list.filter((product) => product.categoryId === category.id);
+    if (category) {
+      const scope = categoryScopeIds(category);
+      list = list.filter((product) => scope.has(product.categoryId));
+    }
   }
   if (filters.q) {
     const query = filters.q.toLowerCase();
     list = list.filter((product) => {
       const category = categoryOf(product);
-      return (product.name + ' ' + (product.description || '') + ' ' + (category ? category.name : ''))
+      return (product.name + ' ' + (product.description || '') + ' ' + (category ? categoryLabel(category) : ''))
         .toLowerCase().includes(query);
     });
   }
@@ -518,20 +569,33 @@ function renderFilters() {
   const container = $('#shopFilters');
   if (!container) return;
   const currentCategory = state.categories.find((category) => category.slug === state.filters.cat);
+  const scopeIds = currentCategory ? categoryScopeIds(currentCategory) : null;
   const scope = currentCategory
-    ? activeProducts().filter((product) => product.productCategory === currentCategory.id || product.categoryId === currentCategory.id)
+    ? activeProducts().filter((product) => scopeIds.has(product.categoryId))
     : activeProducts();
   const colors = availableColors(scope);
   const sizes = availableSizes(scope);
 
-  const categoryLinks = [{ name: 'Tout voir', slug: 'tout', productCount: activeProducts().length }, ...state.categories];
+  const activeClass = (slug) => state.filters.cat === slug ? ' active' : '';
+  const filterLink = (category, child) =>
+    '<a class="filter-link' + (child ? ' child' : '') + activeClass(category.slug) + '" href="#/boutique?cat=' + encodeURIComponent(category.slug) + '" data-filter-cat="' + esc(category.slug) + '">' +
+      esc(category.name) + '<span>' + (Number(category.productCount) || 0) + '</span></a>';
+
+  const categoryList = topCategories().map((category) => {
+    const children = childCategories(category.id);
+    if (!children.length) return '<li>' + filterLink(category, false) + '</li>';
+    return '<li class="filter-group">' + filterLink(category, false) +
+      '<ul class="filter-sublist">' + children.map((child) => '<li>' + filterLink(child, true) + '</li>').join('') + '</ul>' +
+    '</li>';
+  }).join('');
+
   container.innerHTML =
     '<div class="filter-block">' +
       '<div class="filter-title">Catégories</div>' +
-      '<ul class="filter-list">' + categoryLinks.map((category) =>
-        '<li><a class="filter-link' + (state.filters.cat === category.slug ? ' active' : '') + '" href="#/boutique' + (category.slug === 'tout' ? '' : '?cat=' + encodeURIComponent(category.slug)) + '" data-filter-cat="' + esc(category.slug) + '">' +
-        esc(category.name) + '<span>' + (category.productCount || 0) + '</span></a></li>'
-      ).join('') + '</ul>' +
+      '<ul class="filter-list">' +
+        '<li><a class="filter-link' + activeClass('tout') + '" href="#/boutique" data-filter-cat="tout">Tout voir<span>' + activeProducts().length + '</span></a></li>' +
+        categoryList +
+      '</ul>' +
     '</div>' +
     '<div class="filter-block">' +
       '<div class="filter-title">Disponibilité</div>' +
@@ -566,12 +630,35 @@ function renderFilters() {
     '</div>';
 }
 
+function renderShopPills(selected, parent) {
+  const container = $('#shopPills');
+  if (!container) return;
+  const children = parent ? childCategories(parent.id) : [];
+  if (!selected || !parent || !children.length) {
+    container.hidden = true;
+    container.innerHTML = '';
+    return;
+  }
+  const isParent = selected.id === parent.id;
+  container.hidden = false;
+  container.innerHTML = [
+    '<a class="shop-pill' + (isParent ? ' active' : '') + '" href="#/boutique?cat=' + encodeURIComponent(parent.slug) + '">Tout <small>' + (Number(parent.productCount) || 0) + '</small></a>'
+  ].concat(children.map((child) =>
+    '<a class="shop-pill' + (selected.id === child.id ? ' active' : '') + '" href="#/boutique?cat=' + encodeURIComponent(child.slug) + '">' +
+      esc(child.name) + ' <small>' + (Number(child.productCount) || 0) + '</small></a>'
+  )).join('');
+}
+
 function renderShop(animate = false) {
   const category = state.categories.find((entry) => entry.slug === state.filters.cat);
+  const parent = category ? (category.parentId ? categoryById(category.parentId) : category) : null;
   $('#shopTitle').textContent = category ? category.name : 'La boutique';
-  $('#shopSubtitle').textContent = category ? category.description : 'Toutes les pièces Diamond Luxury, réunies avec soin.';
+  $('#shopSubtitle').textContent = category
+    ? (category.parentId && parent ? parent.name + ' · ' + (category.description || '') : (category.description || ''))
+    : 'Toutes les pièces Diamond Luxury, réunies avec soin.';
   $('#shopSort').value = state.filters.sort;
   renderFilters();
+  renderShopPills(category, parent);
 
   const list = filteredProducts();
   $('#shopCount').innerHTML = '<strong>' + list.length + '</strong> article' + (list.length > 1 ? 's' : '');
@@ -2902,6 +2989,26 @@ function bindGlobalEvents() {
     $('#shopFilters').classList.remove('open');
     syncBodyLock();
   });
+
+  const drawerCategories = $('#drawerCategories');
+  if (drawerCategories) {
+    drawerCategories.addEventListener('click', (event) => {
+      const toggle = event.target.closest('[data-drawer-toggle]');
+      if (toggle) {
+        const group = toggle.closest('.drawer-cat-group');
+        const willOpen = !group.classList.contains('open');
+        $$('#drawerCategories .drawer-cat-group.open').forEach((openGroup) => {
+          openGroup.classList.remove('open');
+          const button = openGroup.querySelector('[data-drawer-toggle]');
+          if (button) button.setAttribute('aria-expanded', 'false');
+        });
+        group.classList.toggle('open', willOpen);
+        toggle.setAttribute('aria-expanded', String(willOpen));
+        return;
+      }
+      if (event.target.closest('a')) closeSideDrawer();
+    });
+  }
 
   $('#openCart').addEventListener('click', openCart);
   $('#closeCart').addEventListener('click', closeCart);

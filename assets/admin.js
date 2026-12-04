@@ -254,9 +254,42 @@ function productStock(product) {
   return (product.variants || []).reduce((sum, variant) => sum + (Number(variant.stock) || 0), 0);
 }
 
+function categoryById(id) {
+  return admin.data.categories.find((entry) => entry.id === id);
+}
+
+function topAdminCategories() {
+  return admin.data.categories
+    .filter((category) => !category.parentId)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function childAdminCategories(parentId) {
+  return admin.data.categories
+    .filter((category) => category.parentId === parentId)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function categoryLabel(category) {
+  if (!category) return '—';
+  const parent = category.parentId ? categoryById(category.parentId) : null;
+  return parent ? parent.name + ' › ' + category.name : category.name;
+}
+
+function categoryScopeIds(category) {
+  const ids = new Set([category.id]);
+  childAdminCategories(category.id).forEach((child) => ids.add(child.id));
+  return ids;
+}
+
+function categoryProductCount(category) {
+  const ids = categoryScopeIds(category);
+  return admin.data.products.filter((product) => ids.has(product.categoryId)).length;
+}
+
 function categoryName(id) {
-  const category = admin.data.categories.find((entry) => entry.id === id);
-  return category ? category.name : '—';
+  const category = categoryById(id);
+  return category ? categoryLabel(category) : '—';
 }
 
 /* ------------------------------ Livraison ------------------------------ */
@@ -783,7 +816,9 @@ function filteredAdminProducts() {
     products = products.filter((product) => (product.name + ' ' + categoryName(product.categoryId)).toLowerCase().includes(query));
   }
   if (admin.productCategory !== 'all') {
-    products = products.filter((product) => product.categoryId === admin.productCategory);
+    const category = categoryById(admin.productCategory);
+    const ids = category ? categoryScopeIds(category) : new Set([admin.productCategory]);
+    products = products.filter((product) => ids.has(product.categoryId));
   }
   if (admin.productStatus === 'active') products = products.filter((product) => product.active);
   if (admin.productStatus === 'inactive') products = products.filter((product) => !product.active);
@@ -800,7 +835,7 @@ function renderProducts() {
       '<div class="admin-toolbar-left">' +
         '<div class="search-field"><svg class="icon sm"><use href="#a-search"></use></svg><input id="productSearch" type="search" placeholder="Rechercher un article…" value="' + esc(admin.productSearch) + '"></div>' +
         '<select class="admin-select" id="productCategoryFilter" aria-label="Filtrer par catégorie"><option value="all">Toutes les catégories</option>' +
-          admin.data.categories.map((category) => '<option value="' + esc(category.id) + '"' + (admin.productCategory === category.id ? ' selected' : '') + '>' + esc(category.name) + '</option>').join('') +
+          admin.data.categories.map((category) => '<option value="' + esc(category.id) + '"' + (admin.productCategory === category.id ? ' selected' : '') + '>' + esc(categoryLabel(category)) + '</option>').join('') +
         '</select>' +
         '<select class="admin-select" id="productStatusFilter" aria-label="Filtrer par statut">' +
           '<option value="all"' + (admin.productStatus === 'all' ? ' selected' : '') + '>Tous les statuts</option>' +
@@ -874,7 +909,7 @@ function openProductForm(id) {
         '<div class="form-grid">' +
           '<div class="field full"><label for="pfName">Nom de l’article *</label><input id="pfName" maxlength="120" value="' + esc(product ? product.name : '') + '" placeholder="Ex : Sac Émeraude"></div>' +
           '<div class="field"><label for="pfCategory">Catégorie *</label><select id="pfCategory"><option value="">Choisir…</option>' +
-            admin.data.categories.map((category) => '<option value="' + esc(category.id) + '"' + (product && product.categoryId === category.id ? ' selected' : '') + '>' + esc(category.name) + '</option>').join('') +
+            admin.data.categories.map((category) => '<option value="' + esc(category.id) + '"' + (product && product.categoryId === category.id ? ' selected' : '') + '>' + esc(categoryLabel(category)) + '</option>').join('') +
           '</select></div>' +
           '<div class="field"><label for="pfPrice">Prix (' + esc(admin.data.settings.currency) + ') *</label><input id="pfPrice" type="number" min="0" step="1" value="' + (product ? product.price : '') + '" placeholder="0"></div>' +
           '<div class="field"><label for="pfCompare">Ancien prix (facultatif)</label><input id="pfCompare" type="number" min="0" step="1" value="' + (product && product.comparePrice ? product.comparePrice : '') + '" placeholder="0"><span class="hint">Affiché barré si supérieur au prix.</span></div>' +
@@ -1284,22 +1319,40 @@ async function toggleProductActive(id, active) {
 
 /* ------------------------------ Catégories ------------------------------ */
 
+function adminCategoriesHierarchical() {
+  const output = [];
+  topAdminCategories().forEach((parent) => {
+    output.push(parent);
+    childAdminCategories(parent.id).forEach((child) => output.push(child));
+  });
+  admin.data.categories.forEach((category) => {
+    if (!output.includes(category)) output.push(category);
+  });
+  return output;
+}
+
 function renderCategories() {
-  const categories = admin.data.categories;
+  const categories = adminCategoriesHierarchical();
+  const parents = categories.filter((category) => !category.parentId).length;
+  const children = categories.length - parents;
   $('#adminContent').innerHTML =
     '<div class="admin-toolbar">' +
-      '<div class="admin-toolbar-left"><span style="font-size:11.5px;color:var(--muted)">' + categories.length + ' univers · ' + admin.data.products.length + ' articles</span></div>' +
+      '<div class="admin-toolbar-left"><span style="font-size:11.5px;color:var(--muted)">' + parents + ' catégorie' + (parents > 1 ? 's' : '') + ' principale' + (parents > 1 ? 's' : '') + (children ? ' · ' + children + ' sous-catégorie' + (children > 1 ? 's' : '') : '') + ' · ' + admin.data.products.length + ' articles</span></div>' +
       '<div class="admin-toolbar-right"><button class="btn btn-gold btn-sm" data-quick-add-category><svg class="icon sm"><use href="#a-plus"></use></svg> Nouvelle catégorie</button></div>' +
     '</div>' +
     (categories.length
       ? '<div class="category-admin-grid">' + categories.map((category) => {
-          const count = admin.data.products.filter((product) => product.categoryId === category.id).length;
+          const count = categoryProductCount(category);
+          const parent = category.parentId ? categoryById(category.parentId) : null;
+          const subcategories = childAdminCategories(category.id);
           return '<div class="admin-category-card">' +
             '<div class="admin-category-media"><img src="' + esc(assetUrl(category.image || IMG_LOGO_FULL)) + '" alt="' + esc(category.name) + '"><span class="cat-order">N° ' + category.order + '</span></div>' +
             '<div class="admin-category-body">' +
+              (parent ? '<span class="admin-cat-parent">' + esc(parent.name) + ' ›</span>' : '') +
               '<h3>' + esc(category.name) + '</h3>' +
               '<p>' + esc(category.description || 'Aucune description.') + '</p>' +
-              '<div class="admin-category-meta"><span>' + count + ' article' + (count > 1 ? 's' : '') + '</span>' +
+              '<div class="admin-category-meta"><span>' + count + ' article' + (count > 1 ? 's' : '') +
+                (subcategories.length ? ' · ' + subcategories.length + ' sous-catégorie' + (subcategories.length > 1 ? 's' : '') : '') + '</span>' +
                 '<div class="admin-category-actions">' +
                   '<button class="row-btn" data-edit-category="' + esc(category.id) + '" aria-label="Modifier"><svg class="icon"><use href="#a-edit"></use></svg></button>' +
                   '<button class="row-btn danger" data-delete-category="' + esc(category.id) + '" aria-label="Supprimer"><svg class="icon"><use href="#a-trash"></use></svg></button>' +
@@ -1314,12 +1367,25 @@ function renderCategories() {
 function openCategoryForm(id) {
   const category = id ? admin.data.categories.find((entry) => entry.id === id) : null;
   admin.categoryDraft = { id: category ? category.id : null, image: category ? category.image : '' };
+  const subcategories = category ? childAdminCategories(category.id) : [];
+  const parentOptions = topAdminCategories().filter((entry) => !category || entry.id !== category.id);
+  const parentField =
+    '<div class="field"><label for="cfParent">Catégorie parente</label>' +
+      '<select id="cfParent"' + (subcategories.length ? ' disabled' : '') + '>' +
+        '<option value="">Aucune — Catégorie principale</option>' +
+        parentOptions.map((entry) =>
+          '<option value="' + esc(entry.id) + '"' + (category && category.parentId === entry.id ? ' selected' : '') + '>' + esc(entry.name) + '</option>'
+        ).join('') +
+      '</select>' +
+      '<span class="hint">' + (subcategories.length ? 'Cette catégorie contient des sous-catégories.' : 'Laissez vide pour une catégorie principale.') + '</span>' +
+    '</div>';
 
   openModal(
     '<div class="modal-head"><h2>' + (category ? 'Modifier la catégorie' : 'Nouvelle catégorie') + '</h2><p>Un univers clair aide vos clientes à trouver leur pièce.</p></div>' +
     '<div class="modal-body">' +
       '<div class="form-grid">' +
         '<div class="field"><label for="cfName">Nom *</label><input id="cfName" maxlength="60" value="' + esc(category ? category.name : '') + '" placeholder="Ex : Sacs"></div>' +
+        parentField +
         '<div class="field"><label for="cfOrder">Ordre d’affichage</label><input id="cfOrder" type="number" min="1" max="999" value="' + (category ? category.order : admin.data.categories.length + 1) + '"></div>' +
         '<div class="field full"><label for="cfDescription">Description</label><textarea id="cfDescription" rows="3" maxlength="500" placeholder="Quelques mots sur cet univers…">' + esc(category ? category.description : '') + '</textarea></div>' +
       '</div>' +
@@ -1364,6 +1430,7 @@ async function saveCategory(existing) {
     name,
     description: $('#cfDescription').value.trim(),
     order: Number($('#cfOrder').value) || admin.data.categories.length + 1,
+    parentId: $('#cfParent') && !$('#cfParent').disabled ? ($('#cfParent').value || null) : (existing ? existing.parentId || null : null),
     image: admin.categoryDraft.image
   };
   const button = $('#saveCategory');
@@ -1385,13 +1452,20 @@ async function saveCategory(existing) {
 async function deleteCategory(id) {
   const category = admin.data.categories.find((entry) => entry.id === id);
   if (!category) return;
+  const subcategories = childAdminCategories(category.id);
   const confirmed = await confirmAction({
     title: 'Supprimer cette catégorie ?',
-    message: 'La catégorie « ' + category.name + ' » sera supprimée. Les articles associés ne seront pas supprimés.',
+    message: subcategories.length
+      ? 'La catégorie « ' + category.name + ' » contient des sous-catégories. Supprimez ou déplacez-les d’abord.'
+      : 'La catégorie « ' + category.name + ' » sera supprimée. Les articles associés ne seront pas supprimés.',
     confirmLabel: 'Supprimer',
     danger: true
   });
   if (!confirmed) return;
+  if (subcategories.length) {
+    toast('Supprimez d’abord ses sous-catégories.', 'error');
+    return;
+  }
   try {
     await api('/api/admin/categories/' + encodeURIComponent(id), { method: 'DELETE' });
     await refresh('Catégorie supprimée.');
